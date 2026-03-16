@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: storebuilder
+    runtime: node
+    region: oregon
+    plan: free
+    buildCommand: prisma generate && npx prisma db push --accept-data-loss && npx tsx prisma/init-admin.ts && next build
+    startCommand: next start -p $PORT
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: storebuilder-db
+          property: connectionString
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: AUTH_URL
+        value: https://storebuilder.onrender.com
+      - key: NEXTAUTH_URL
+        value: https://storebuilder.onrender.com
+      - key: NEXTAUTH_SECRET
+        generateValue: true
+      - key: NEXT_PUBLIC_APP_URL
+        value: https://storebuilder.onrender.com
+      - key: NEXT_PUBLIC_BASE_DOMAIN
+        value: storebuilder.onrender.com
+
+databases:
+  - name: storebuilder-db
+    databaseName: storebuilder
+    user: storebuilder
+    region: oregon
+    plan: free
