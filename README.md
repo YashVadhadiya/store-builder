@@ -98,7 +98,7 @@
 |----------|------------|
 | Framework | Next.js 14 (App Router) |
 | Language | TypeScript 5.x |
-| Database | MySQL 8.0+ |
+| Database | MySQL 8.0+ (required) |
 | ORM | Prisma 5.x |
 | Authentication | NextAuth.js v5 |
 | Styling | Tailwind CSS 3.x |
@@ -116,10 +116,9 @@
 ```
 storebuilder/
 ├── prisma/                        # Database Layer
-│   ├── schema.prisma              # Database schema
+│   ├── schema.prisma              # Database schema (MySQL)
 │   ├── seed.ts                    # Database seeding
-│   ├── init-admin.ts              # Admin initialization
-│   └── dev.db                     # SQLite dev database
+│   └── init-admin.ts              # Admin initialization
 │
 ├── src/                           # Source Code
 │   ├── app/                       # Next.js App Router
@@ -238,7 +237,89 @@ storebuilder/
 |-------------|---------|
 | Node.js | 18+ |
 | npm | 9+ |
-| MySQL | 8.0+ (for production) |
+| MySQL | 8.0+ (required) |
+
+> **Important:** This project requires MySQL 8.0+ database. SQLite is not supported.
+
+---
+
+## MySQL Setup Guide
+
+### Local MySQL Installation
+
+#### Windows (Using MySQL Installer)
+1. Download MySQL Installer from [mysql.com](https://dev.mysql.com/downloads/installer/)
+2. Run the installer and choose "Developer Default"
+3. Set a root password during setup
+4. Complete the installation
+5. Create a database:
+   ```bash
+   mysql -u root -p
+   CREATE DATABASE storebuilder CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   EXIT;
+   ```
+
+#### macOS (Using Homebrew)
+```bash
+brew install mysql
+brew services start mysql
+mysql -u root
+CREATE DATABASE storebuilder CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+EXIT;
+```
+
+#### Linux (Ubuntu/Debian)
+```bash
+sudo apt update
+sudo apt install mysql-server
+sudo mysql_secure_installation
+sudo mysql
+CREATE DATABASE storebuilder CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+EXIT;
+```
+
+### Cloud MySQL Services
+
+| Service | Setup |
+|---------|-------|
+| **Railway** | Create MySQL template, get connection string |
+| **Render** | Create MySQL service, get connection string |
+| **Clever Cloud** | Create MySQL addon |
+| **PlanetScale** | Create database, get connection string |
+| **AWS RDS** | Launch MySQL instance, configure security group |
+| **Google Cloud SQL** | Create MySQL instance, enable connections |
+
+### MySQL Connection String Format
+
+```
+mysql://username:password@host:port/database?sslaccept=strict
+```
+
+Example for local:
+```
+mysql://root:password@localhost:3306/storebuilder
+```
+
+Example for Railway:
+```
+mysql://username:password@host.railway.app:port/storebuilder?sslaccept=strict
+```
+
+### Troubleshooting MySQL Connection
+
+1. **Can't connect to MySQL server**
+   - Check if MySQL service is running
+   - Verify the port (default 3306)
+
+2. **Authentication failed**
+   - Verify username and password
+   - Check if user has access to the database
+
+3. **Database doesn't exist**
+   - Create the database first
+
+4. **SSL issues**
+   - Add `?sslaccept=strict` to connection string for cloud databases
 
 ### Installation
 
@@ -253,20 +334,26 @@ storebuilder/
    npm install
    ```
 
-3. **Set up environment variables**
+3. **Set up MySQL Database**
+   ```bash
+   # Create a new MySQL database
+   mysql -u root -p -e "CREATE DATABASE storebuilder CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+   ```
+
+4. **Set up environment variables**
    ```bash
    cp .env.example .env
    ```
    
-   Update `.env` with your configuration:
+   Update `.env` with your MySQL configuration:
    ```env
-   # Database (MySQL for production)
+   # Database (MySQL 8.0+)
    DATABASE_URL="mysql://root:password@localhost:3306/storebuilder"
    
-   # Or use a hosted MySQL service
-   DATABASE_URL="mysql://username:password@host:3306/database_name"
+   # For hosted MySQL (e.g., Railway, Render, CloudSQL)
+   DATABASE_URL="mysql://username:password@host:3306/database_name?sslaccept=strict"
    
-   # Authentication
+   # Authentication (Generate with: openssl rand -base64 32)
    AUTH_SECRET="your-super-secret-key-change-in-production"
    
    # App URLs
@@ -279,28 +366,33 @@ storebuilder/
    STRIPE_WEBHOOK_SECRET="whsec_..."
    ```
 
- 4. **Initialize the database**
-   ```bash
-   # Push schema to MySQL database
-   npm run db:push
-   
-   # Seed the database with sample data
-   npm run db:seed
-   ```
+  5. **Generate Prisma Client & Push Schema**
+     ```bash
+     # Generate Prisma client
+     npm run db:generate
+     
+     # Push schema to MySQL database
+     npm run db:push
+     ```
 
-5. **Start the development server**
-   ```bash
-   npm run dev
-   ```
+  6. **Seed the database (Optional)**
+     ```bash
+     npm run db:seed
+     ```
 
-6. **Open your browser**
-   Navigate to [http://localhost:3000](http://localhost:3000)
+  7. **Start the development server**
+     ```bash
+     npm run dev
+     ```
+
+  8. **Open your browser**
+     Navigate to [http://localhost:3000](http://localhost:3000)
 
 ### Demo Account
 
 After seeding the database, use these credentials:
-- **Email:** `demo@storebuilder.com`
-- **Password:** `Demo123!`
+- **Email:** `admin@storebuilder.com`
+- **Password:** `admin123`
 
 ---
 
@@ -316,9 +408,11 @@ After seeding the database, use these credentials:
 | `npm run test` | Run all tests |
 | `npm run test:watch` | Run tests in watch mode |
 | `npm run test:coverage` | Run tests with coverage |
-| `npm run db:push` | Push schema to database |
+| `npm run db:generate` | Generate Prisma client |
+| `npm run db:push` | Push schema to MySQL database |
 | `npm run db:migrate` | Run database migrations |
-| `npm run db:studio` | Open Prisma Studio |
+| `npm run db:migrate:prod` | Deploy migrations to production |
+| `npm run db:studio` | Open Prisma Studio (dev only) |
 | `npm run db:seed` | Seed database with sample data |
 
 ---
@@ -517,15 +611,21 @@ Tests:       45 passed, 45 total
 
 ## Environment Variables
 
-| Variable | Description | Required | Default |
+| Variable | Description | Required | Example |
 |----------|-------------|----------|---------|
-| `DATABASE_URL` | Database connection string | Yes | `file:./prisma/dev.db` |
-| `AUTH_SECRET` | NextAuth secret key | Yes | - |
+| `DATABASE_URL` | MySQL connection string | Yes | `mysql://root:password@localhost:3306/storebuilder` |
+| `AUTH_SECRET` | NextAuth secret key | Yes | `openssl rand -base64 32` |
 | `NEXT_PUBLIC_APP_URL` | Application URL | Yes | `http://localhost:3000` |
 | `NEXT_PUBLIC_BASE_DOMAIN` | Base domain for stores | Yes | `localhost:3000` |
-| `STRIPE_SECRET_KEY` | Stripe API secret | Optional | - |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe publishable key | Optional | - |
-| `STRIPE_WEBHOOK_SECRET` | Stripe webhook secret | Optional | - |
+| `ADMIN_EMAIL` | Admin login email | Yes | `admin@storebuilder.com` |
+| `ADMIN_PASSWORD` | Admin password (bcrypt hashed) | Yes | `$2b$10$...` |
+| `ADMIN_NAME` | Admin display name | No | `Super Admin` |
+| `STRIPE_SECRET_KEY` | Stripe API secret | Optional | `sk_test_...` |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe publishable key | Optional | `pk_test_...` |
+| `STRIPE_WEBHOOK_SECRET` | Stripe webhook secret | Optional | `whsec_...` |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name | Optional | - |
+| `CLOUDINARY_API_KEY` | Cloudinary API key | Optional | - |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret | Optional | - |
 
 ---
 
@@ -570,8 +670,9 @@ railway up
 
 ### Production Checklist
 
-- [ ] Set up MySQL database
-- [ ] Configure environment variables
+- [ ] Set up MySQL 8.0+ database
+- [ ] Configure environment variables with MySQL connection string
+- [ ] Run `npm run db:migrate:prod` to deploy schema
 - [ ] Set up Stripe (optional)
 - [ ] Configure custom domain
 - [ ] Set up SSL/HTTPS
